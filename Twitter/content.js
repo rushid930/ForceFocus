@@ -39,6 +39,12 @@
     // Buttons only change state and then call it
 
     function scan() { // scan can run any number of times and give the same result
+        const onFeed = /^\/(home|explore)?(\/|$)/.test(location.pathname);
+        document.documentElement.classList.toggle('qx-focus', opts.focus);
+        document.documentElement.classList.toggle('qx-feed', opts.focus && onFeed);
+        const me = document.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href')?.slice(1).toLowerCase();
+        const all = [];
+
         for (const a of document.querySelectorAll('article[data-testid="tweet"]')) {
             const name = a.querySelector('[data-testid="User-Name"]');
             const handle = [...(name?.querySelectorAll('a') || [])].map(l => l.getAttribute('href')?.slice(1).toLowerCase()).find(h => h && !h.includes('/'));
@@ -63,7 +69,7 @@
                 a.prepend(bar);
             }
             else if (!hits.length) bar?.remove();
-            
+
             if (hits.length) {
                 bar.querySelector('button').dataset.id = id || '';
                 all.push(...ranges(text, hits));
@@ -73,6 +79,8 @@
 
             a.classList.toggle('qx-hidden', !!hide);
         }
+
+        if (window.Highlight) CSS.highlights.set('qx-slop', new Highlight(...all));
     } 
 
     // 5. Control panel
