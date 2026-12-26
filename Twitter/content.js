@@ -86,10 +86,37 @@
     } 
 
     // 5. Control panel
+    // A loop builds the three toggle buttons. Each click flips an option, saves it and rescans.
+    const panel = el('div', 'qx-panel');
+
+    for (const [key, label] of [['slop', 'Auto-remove AI posts'], ['checks', 'Hide checkmarks I don’t follow'], ['focus', 'Block timeline']]) {
+        const b = el('button', '', label);
+        const paint = () => b.setAttribute('aria-pressed', opts[key]);
+        b.addEventListener('click', () => { opts[key] = !opts[key]; save('qx-opts', opts); paint(); scan(); });
+        paint();
+        panel.append(b);
+    }
     
+    const toggle = el('button', 'qx-toggle', 'Quiet X');
+    toggle.addEventListener('click', () => panel.classList.toggle('qx-open'));
+    const box = el('div', 'qx-box');
+    box.append(panel, toggle);
+    document.body.append(box);
+
     // 6. MutationObserver -> queued scan()
     // This is to keep up with scrolling
+
+    // Twitter loads posts dynamically, so a MutationObserver calls queue() whenever the page changes
+    // Queue batches bursts of changes into one scan every 150 ms
+    // It disconnects the observer while scanning so that adding our own bar doesn't trigger another scan, which would loop
+
+    // One limitation of that last step: navigating within X doesn't reload the page
+    // Timeline blocking updates only because navigation also changes the DOM, which triggers a scan
+
+    // Next would be style.css, which does the actual hiding and highlighting
+
     let queued = false;
+
     const queue = () => {
         if (queued) return;
         queued = true;
@@ -100,8 +127,10 @@
             observer.observe(document.body, watch);
         }, 150);
     };
+
     const watch = { childList: true, subtree: true, characterData: true };
     const observer = new MutationObserver(queue);
     observer.observe(document.body, watch);
     queue();
+
 })();
