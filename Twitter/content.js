@@ -19,8 +19,27 @@
     const removed = new Set();
 
     // 2. Detection (pure logic, no page access)
-    const index = new Map();               // first word -> phrases
-    function findSlop(text) {}             // returns [[start, end], ...]
+    // This normalizes case, curly apostrophes and whitespace
+    // It then goes word by word, looks up phrases starting with that word, and checks that each match doesn't end mid-word
+    // It returns [start, end] character offsets
+
+    const index = new Map(); // first word -> phrases
+
+    for (const p of SLOP_PHRASES) {
+        const first = p.match(/[a-z0-9']+/)?.[0];
+        if (!index.has(first)) index.set(first, []);
+        index.get(first).push(p);
+    }
+
+    function findSlop(text) { // returns [[start, end], ...]
+        const t = text.toLowerCase().replace(/’/g, "'").replace(/\s/g, ' ');
+        const hits = [];
+        for (const m of t.matchAll(/[a-z0-9']+/g))
+            for (const p of index.get(m[0]) || [])
+                if (t.startsWith(p, m.index) && !/[a-z0-9]/.test(t[m.index + p.length] || ''))
+                    hits.push([m.index, m.index + p.length]);
+        return hits;
+    }
 
     // 3. Page helpers
     function ranges(element, hits) {}      // offsets -> DOM Ranges
@@ -96,7 +115,7 @@
         paint();
         panel.append(b);
     }
-    
+
     const toggle = el('button', 'qx-toggle', 'Quiet X');
     toggle.addEventListener('click', () => panel.classList.toggle('qx-open'));
     const box = el('div', 'qx-box');
