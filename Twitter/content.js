@@ -28,7 +28,17 @@
     function el(tag, className, text) {}   // builds an element
 
     // 4. Core: make the page match the state
-    function scan() {}
+    // First sets the CSS classes for timeline blocking
+    // Then, for each post:
+    // extract the author, post link, text and checkmark
+    // adds or removes the "Sounds AI-written" bar
+    // hides the post if you removed it, if it matches and auto-remove is on, or if it's an unfollowed checkmark account
+
+    function scan() { // scan can run any number of times and give the same result
+        for (const a of document.querySelectorAll('article[data-testid="tweet"]')) {
+            
+        }
+    } 
 
     // 5. Control panel
     // 6. MutationObserver -> queued scan()
