@@ -15,8 +15,13 @@
         }
         catch {}
     };
-    const opts = { slop: false, checks: false, focus: false };
-    const removed = new Set();
+    // opts holds the three switches
+    const opts = load('qx-opts',
+                    {slop: false,
+                    checks: false,
+                    focus: false});
+    // removed is a Set of post links you've dismissed
+    const removed = new Set(load('qx-removed', []));
 
     // 2. Detection (pure logic, no page access)
     // This normalizes case, curly apostrophes and whitespace
@@ -24,6 +29,7 @@
     // It returns [start, end] character offsets
 
     const index = new Map(); // first word -> phrases
+    // Phrases grouped by first word, so each post is checked quickly
 
     for (const p of SLOP_PHRASES) {
         const first = p.match(/[a-z0-9']+/)?.[0];
@@ -34,17 +40,68 @@
     function findSlop(text) { // returns [[start, end], ...]
         const t = text.toLowerCase().replace(/’/g, "'").replace(/\s/g, ' ');
         const hits = [];
+
         for (const m of t.matchAll(/[a-z0-9']+/g))
             for (const p of index.get(m[0]) || [])
                 if (t.startsWith(p, m.index) && !/[a-z0-9]/.test(t[m.index + p.length] || ''))
                     hits.push([m.index, m.index + p.length]);
+
         return hits;
     }
 
     // 3. Page helpers
-    function ranges(element, hits) {}      // offsets -> DOM Ranges
-    function follows(article, handle) {}   // true / false / null
-    function el(tag, className, text) {}   // builds an element
+    // A post's text is split across several DOM nodes (links, hashtags, spans)
+    // This walks the text nodes, records where each begins, and converts the offsets into DOM Range objects
+    // Those feed the CSS Custom Highlight API, which colors text without modifying Twitter's markup
+    // That matters because React owns those nodes
+
+    function ranges(el, hits) { // offsets -> DOM Ranges
+        // A TreeWalker collects each text node with its starting offset, then you map each hit's ends back to a node.
+        const nodes = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let n, pos = 0;
+
+        while ((n = walk.nextNode())) {
+            nodes.push([n, pos]); pos += n.length;
+        }
+
+        const at = i => {
+            const [node, start] = nodes.findLast(x => x[1] <= i);
+            return [node, i - start];
+        };
+
+        return hits.map(([a, b]) => {
+            const r = new Range();
+            r.setStart(...at(a)); r.setEnd(...at(b));
+            return r;
+        });
+    }
+
+    // Twitter keeps "do I follow this author?" in its React data, not in the visible page.
+    // React attaches an internal object (a "fiber") to DOM elements
+    // The function climbs up to 30 parents looking for a user object matching the handle, and returns true, false or null
+    // Only an explicit false hides a post
+    function follows(article, handle) { // true / false / null
+        const key = Object.keys(article).find(k => k.startsWith('__reactFiber$'));
+
+        for (let f = article[key], i = 0; f && i < 30; f = f.return, i++) {
+            const p = f.memoizedProps;
+
+            for (const u of [p?.tweet?.user, p?.tweet?.retweeted_status?.user, p?.user])
+                if (u?.screen_name?.toLowerCase() === handle && typeof u.following === 'boolean')
+                    return u.following;
+        }
+
+        return null; // unknown: leave the post visible
+    }
+
+    function el(tag, cls, text) { // builds an element
+        const e = document.createElement(tag);
+        e.className = cls;
+        
+        if (text) e.textContent = text;
+
+        return e;
+    }
 
     // 4. Core: make the page match the state
     // This is to find posts
