@@ -28,13 +28,15 @@
     function el(tag, className, text) {}   // builds an element
 
     // 4. Core: make the page match the state
+    // This is to find posts
+
     // First sets the CSS classes for timeline blocking
     // Then, for each post:
     // extract the author, post link, text and checkmark
     // adds or removes the "Sounds AI-written" bar
     // hides the post if you removed it, if it matches and auto-remove is on, or if it's an unfollowed checkmark account
 
-    // X reuses DOM elements as you scroll, so everything is recalculated each time
+    // Twitter reuses DOM elements as you scroll, so everything is recalculated each time
     // This is also why the Remove button reads btn.dataset.id when clicked instead of remembering the ID from when it was created.
     // Buttons only change state and then call it
 
@@ -84,6 +86,22 @@
     } 
 
     // 5. Control panel
+    
     // 6. MutationObserver -> queued scan()
-
+    // This is to keep up with scrolling
+    let queued = false;
+    const queue = () => {
+        if (queued) return;
+        queued = true;
+        setTimeout(() => {
+            queued = false;
+            observer.disconnect();
+            scan();
+            observer.observe(document.body, watch);
+        }, 150);
+    };
+    const watch = { childList: true, subtree: true, characterData: true };
+    const observer = new MutationObserver(queue);
+    observer.observe(document.body, watch);
+    queue();
 })();
