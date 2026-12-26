@@ -34,9 +34,44 @@
     // adds or removes the "Sounds AI-written" bar
     // hides the post if you removed it, if it matches and auto-remove is on, or if it's an unfollowed checkmark account
 
+    // X reuses DOM elements as you scroll, so everything is recalculated each time
+    // This is also why the Remove button reads btn.dataset.id when clicked instead of remembering the ID from when it was created.
+    // Buttons only change state and then call it
+
     function scan() { // scan can run any number of times and give the same result
         for (const a of document.querySelectorAll('article[data-testid="tweet"]')) {
+            const name = a.querySelector('[data-testid="User-Name"]');
+            const handle = [...(name?.querySelectorAll('a') || [])].map(l => l.getAttribute('href')?.slice(1).toLowerCase()).find(h => h && !h.includes('/'));
+            const id = a.querySelector('a[href*="/status/"] time')?.parentElement.getAttribute('href');
+            const text = a.querySelector('[data-testid="tweetText"]');
+            const hits = text ? findSlop(text.textContent) : [];
+            const check = !!name?.querySelector('[data-testid="icon-verified"]');
+
+            let bar = a.querySelector(':scope > .qx-bar');
+            if (hits.length && !bar) {
+                bar = el('div', 'qx-bar');
+                const btn = el('button', 'qx-remove', 'Remove post');
+                btn.addEventListener('click', e => {
+                    e.stopPropagation();
+                    const current = btn.dataset.id;
+                    if (!current) return;
+                    removed.add(current);
+                    save('qx-removed', [...removed].slice(-2000));
+                    scan();
+                });
+                bar.append(el('span', '', 'Sounds AI-written'), btn);
+                a.prepend(bar);
+            }
+            else if (!hits.length) bar?.remove();
             
+            if (hits.length) {
+                bar.querySelector('button').dataset.id = id || '';
+                all.push(...ranges(text, hits));
+            }
+
+            const hide = removed.has(id) || (opts.slop && hits.length > 0) || (opts.checks && check && handle && handle !== me && follows(a, handle) === false);
+
+            a.classList.toggle('qx-hidden', !!hide);
         }
     } 
 
