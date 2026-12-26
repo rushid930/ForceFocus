@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Quiet X",
+  "version": "0.1",
+  "description": "Marks AI-sounding posts, hides checkmark accounts, and blocks the feed.",
+  "content_scripts": [{
+    "matches": ["https://x.com/*", "https://twitter.com/*"],
+    "js": ["phrases.js", "content.js"],
+    "css": ["style.css"],
+    "world": "MAIN"
+  }]
+}
